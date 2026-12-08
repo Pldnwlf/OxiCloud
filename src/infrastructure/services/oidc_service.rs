@@ -143,6 +143,54 @@ struct UserInfoResponse {
     extra: serde_json::Map<String, serde_json::Value>,
 }
 
+/// Deploy patch (cloud.frescoo.ch): hitobito/MiData sends no
+/// `preferred_username`. Username = scout name (`nickname`), else
+/// `given.family`; display adds "v/o <nickname>".
+fn nonempty(s: Option<&str>) -> Option<&str> {
+    s.map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// `Hans Müller` → `hans.mueller`.
+fn username_from_names(given: Option<&str>, family: Option<&str>) -> Option<String> {
+    Some(ascii_username(&format!("{} {}", given?.trim(), family?.trim())))
+}
+
+/// `Gämsli` → `gaemsli`, `Kleiner Bär` → `kleiner.baer`.
+fn ascii_username(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.trim().to_lowercase().chars() {
+        match c {
+            'ä' | 'æ' => out.push_str("ae"),
+            'ö' | 'œ' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'ß' => out.push_str("ss"),
+            'à' | 'á' | 'â' | 'ã' | 'å' => out.push('a'),
+            'è' | 'é' | 'ê' | 'ë' => out.push('e'),
+            'ì' | 'í' | 'î' | 'ï' => out.push('i'),
+            'ò' | 'ó' | 'ô' | 'õ' => out.push('o'),
+            'ù' | 'ú' | 'û' => out.push('u'),
+            'ç' => out.push('c'),
+            'ñ' => out.push('n'),
+            c if c.is_whitespace() => out.push('.'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod midata_name_tests {
+    use super::*;
+    #[test]
+    fn transliterates_and_joins() {
+        assert_eq!(username_from_names(Some("Hans"), Some("Müller")).as_deref(), Some("hans.mueller"));
+        assert_eq!(username_from_names(Some("Anne Sophie"), Some("Gérard")).as_deref(), Some("anne.sophie.gerard"));
+        assert_eq!(username_from_names(None, Some("X")), None);
+        assert_eq!(ascii_username("Kleiner Bär"), "kleiner.baer");
+        assert_eq!(nonempty(Some("  ")), None);
+    }
+}
+
 // ============================================================================
 // OIDC Service
 // ============================================================================
@@ -644,15 +692,25 @@ impl OidcServicePort for OidcService {
             )
         })?;
 
+        let nickname = nonempty(info.extra.get("nickname").and_then(|v| v.as_str()))
+            .map(str::to_string);
         Ok(OidcIdClaims {
             sub: info.sub,
             iss,
             email: info.email,
             email_verified: info.email_verified,
-            preferred_username: info.preferred_username,
+            preferred_username: info
+                .preferred_username
+                .or_else(|| nickname.as_deref().map(ascii_username))
+                .or_else(|| {
+                    username_from_names(info.given_name.as_deref(), info.family_name.as_deref())
+                }),
             name: info.name,
             given_name: info.given_name,
-            family_name: info.family_name,
+            family_name: match (info.family_name, nickname) {
+                (Some(f), Some(n)) => Some(format!("{f} v/o {n}")),
+                (f, _) => f,
+            },
             groups: self.groups_from(info.extra),
             picture: info.picture,
             locale: info.locale,
