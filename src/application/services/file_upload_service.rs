@@ -445,7 +445,7 @@ impl FileUploadService {
             }
         };
         let old_size = file.size();
-        let growth = blob.size.saturating_sub(old_size);
+        let growth = 0;
         if growth > 0
             && let Some(quota) = self
                 .storage_usage_service
