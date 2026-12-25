@@ -377,7 +377,7 @@ POST {{base_url}}/api/files/upload
 Authorization: Bearer {{g_guest_token}}
 [MultipartFormData]
 folder_id: {{g_guest_root}}
-file: file,fixtures/hello.txt; text/plain
+file: file,fixtures/hello-copy.txt; text/plain
 
 HTTP 201
 [Captures]
@@ -495,7 +495,7 @@ POST {{base_url}}/api/files/upload
 Authorization: Bearer {{g_guest_token}}
 [MultipartFormData]
 folder_id: {{g_guest_root}}
-file: file,fixtures/hello-copy.txt; text/plain
+file: file,fixtures/hello.txt; text/plain
 
 HTTP 507
 [Asserts]
