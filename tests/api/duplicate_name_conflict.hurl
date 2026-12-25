@@ -238,6 +238,37 @@ jsonpath "$.status"     == "409 Conflict"
 #           purge. Idempotent-across-runs per
 #           `feedback_hurl_teardown_shared_db`.
 # ─────────────────────────────────────────────────────────────
+# Step 9 — #907, REST door: an upload named like an existing folder created the
+# same clash (201). Refused, and the blob reference is given back.
+POST {{base_url}}/api/folders
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+{ "name": "nc-907-rest", "parent_id": "{{home_root_id}}" }
+
+HTTP 201
+[Captures]
+rest_folder_id: jsonpath "$.id"
+
+
+POST {{base_url}}/api/folders
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+{ "name": "nc-assembly-refcount.txt", "parent_id": "{{rest_folder_id}}" }
+
+HTTP 201
+
+
+POST {{base_url}}/api/files/upload
+Authorization: Bearer {{admin_token}}
+[MultipartFormData]
+folder_id: {{rest_folder_id}}
+file: file,fixtures/nc-assembly-refcount.txt; text/plain
+
+HTTP 409
+[Asserts]
+jsonpath "$.error_type" == "AlreadyExists"
+
+
 DELETE {{base_url}}/api/files/{{file_x_id}}
 Authorization: Bearer {{admin_token}}
 

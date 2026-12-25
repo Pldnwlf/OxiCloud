@@ -197,6 +197,77 @@ HTTP 207
 xpath "string(//*[local-name()='id'])" == "{{chunked_file_id}}"
 
 
+# Step 7 — #907: chunks that do not add up to `OC-Total-Length` were assembled
+# into a truncated file and answered 201. Sending the missing chunk fixes it.
+PUT {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-length.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+`OTHER`
+
+HTTP 201
+
+
+MKCOL {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-length
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 201
+
+
+PUT {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-length/1
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+`NEW`
+
+HTTP 201
+
+
+MOVE {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-length/.file
+Destination: {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-length.txt
+OC-Total-Length: 6
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 400
+[Asserts]
+jsonpath "$.message" contains "OC-Total-Length"
+
+
+GET {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-length.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 200
+[Asserts]
+body == "OTHER"
+
+
+PUT {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-length/2
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+`EST`
+
+HTTP 201
+
+
+MOVE {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-length/.file
+Destination: {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-length.txt
+OC-Total-Length: 6
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 201
+
+
+GET {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-length.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 200
+[Asserts]
+body == "NEWEST"
+
+
 # =============================================================
 # Teardown
 # =============================================================

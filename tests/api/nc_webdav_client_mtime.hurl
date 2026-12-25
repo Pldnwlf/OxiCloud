@@ -491,6 +491,83 @@ HTTP 204
 
 # D4's probe DID get created (the malformed header was ignored, not
 # refused), so unlike D1/D2 it needs cleaning up.
+# Step 8 — #907: assembling onto a folder created a file of the same name next
+# to it (201). 400 like PUT onto a folder; the folder keeps its content.
+MKCOL {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-clash
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 201
+
+
+PUT {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-clash/inside.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+`OTHER`
+
+HTTP 201
+
+
+MKCOL {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-folder
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 201
+
+
+PUT {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-folder/1
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+`NEW`
+
+HTTP 201
+
+
+MOVE {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-folder/.file
+Destination: {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-clash
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 400
+[Asserts]
+jsonpath "$.message" == "Destination is a directory"
+
+
+MOVE {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-folder/.file
+Destination: {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-clash
+Overwrite: F
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 412
+
+
+GET {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-clash/inside.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 200
+[Asserts]
+body == "OTHER"
+
+
+MOVE {{base_url}}/remote.php/dav/uploads/{{nc_username}}/nc-907-folder/.file
+Destination: {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-folder.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 201
+
+
+GET {{base_url}}/remote.php/dav/files/{{nc_username}}/nc-907-folder.txt
+[BasicAuth]
+{{nc_username}}: {{nc_password}}
+
+HTTP 200
+[Asserts]
+body == "NEW"
+
+
 DELETE {{base_url}}/remote.php/dav/files/{{username}}/nc-mtime-garbage.txt
 [BasicAuth]
 {{nc_username}}: {{nc_password}}
